@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Model Viewer with Animation and Sound</title>
+
+  <!-- A-Frame -->
+  <script src="https://aframe.io/releases/1.4.1/aframe.min.js"></script>
+
+  <!-- Extras -->
+  <script src="https://cdn.jsdelivr.net/gh/c-frame/aframe-extras@7.2.0/dist/aframe-extras.min.js" crossorigin="anonymous"></script>
+
+  <!-- MQTT -->
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js" crossorigin="anonymous"></script>
+
+  <!-- Audio -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/howler/2.2.3/howler.min.js"></script>
+
+  <!-- Drag Controls -->
+  <script src="https://cdn.jsdelivr.net/gh/diarmidmackenzie/aframe-drag-controls@fix-performance/index.js" crossorigin="anonymous"></script>
+
+  <style>
+    #popup {
+      position: absolute;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.7);
+      color: white;
+      padding: 20px 20px;
+      border-radius: 5px;
+      display: none;
+      font-size: 30px;
+      font-weight: bold;
+      text-align: center;
+      width: 80%;
+      z-index: 999;
+    }
+  </style>
+
+  <script>
+    AFRAME.registerComponent('no-cull', {
+      init() {
+        this.el.addEventListener('model-loaded', () => {
+          this.el.object3D.traverse((obj) => {
+            if (obj.isMesh) obj.frustumCulled = false;
+          });
+        });
+      }
+    });
+  </script>
+</head>
+
+<body style="background: linear-gradient(black, gray);">
+  <div id="popup"></div>
+
+  <!-- 🔹 ONLY CHANGE IS HERE: webxr enabled -->
+  <a-scene
+    gesture-detector
+    renderer="colorManagement: true;"
+    webxr="mode: immersive-ar; optionalFeatures: hand-tracking;">
+
+    <a-assets>
+      <img id="arrow" src="Models/arrow.png" />
+
+      <a-asset-item id="sun" src="Models/sun.glb"></a-asset-item>
+      <a-asset-item id="cloud" src="Models/Cloud.glb"></a-asset-item>
+      <a-asset-item id="rainAndsnow" src="Models/snow and rain.glb"></a-asset-item>
+
+      <!-- separate this model -->
+      <a-asset-item id="base" src="Models/base model.glb"></a-asset-item>
+    </a-assets>
+
+    <!-- CAMERA (UNCHANGED) -->
+    <a-entity id="camera" position="-0.1 -0.1 -1.6" rotation="0 0 0">
+      <a-camera
+        raycaster="objects: .cantap"
+        drag-controls="objects: .draggable"
+        cursor="fuse: false; rayOrigin: mouse;">
+      </a-camera>
+    </a-entity>
+
+    <!-- MODELS (UNCHANGED) -->
+    <a-entity gesture-handler click-drag class="cantap draggable">
+
+      <a-entity id="sun_model" gltf-model="#sun"
+        position="-0.8 1.5 -3" rotation="0 0 0" scale="0.1 0.1 0.1"
+        class="movable"></a-entity>
+
+      <a-entity id="rainandsnow_model" gltf-model="#rainAndsnow"
+        position="0 0 -4" rotation="0 -90 0"
+        animation-mixer visible="false"
+        class="movable"></a-entity>
+
+      <a-entity id="base_model" gltf-model="#base"
+        position="0 0 -4" rotation="0 -90 0"
+        class="movable" no-cull></a-entity>
+
+      <a-entity id="cloud1_model" gltf-model="#cloud"
+        position="0.5 1.5 -4" rotation="0 -90 0" scale="0.1 0.1 0.1"
+        class="movable"></a-entity>
+
+      <a-entity id="cloud2_model" gltf-model="#cloud"
+        position="1 1.6 -4" rotation="0 -90 0" scale="0.1 0.1 0.1"
+        class="movable"></a-entity>
+
+      <a-entity id="cloud3_model" gltf-model="#cloud"
+        position="-0.4 1.7 -4" rotation="0 -90 0" scale="0.1 0.1 0.1"
+        class="movable"></a-entity>
+
+      <a-entity id="cloud4_model" gltf-model="#cloud"
+        position="-0.8 1.4 -4" rotation="0 -90 0" scale="0.1 0.1 0.1"
+        class="movable"></a-entity>
+
+      <a-entity id="cloud5_model" gltf-model="#cloud"
+        position="0 1.5 -4" rotation="0 -90 0" scale="0.1 0.1 0.1"
+        class="movable"></a-entity>
+
+      <a-entity id="cloud6_model" gltf-model="#cloud"
+        position="-0.9 1.8 -4" rotation="0 -90 0" scale="0.1 0.1 0.1"
+        class="movable"></a-entity>
+
+      <a-plane id="arrow_model"
+        position="-1.1 0.5 -4"
+        rotation="0 0 0"
+        width="0.7" height="0.7"
+        visible="false"
+        material="src: #arrow; transparent: true; side: double"
+        class="movable"></a-plane>
+
+    </a-entity>
+
+    <!-- HAND TRACKING (UNCHANGED) -->
+    <a-entity id="leftHand" hand-tracking-controls="hand: left"></a-entity>
+    <a-entity id="rightHand" hand-tracking-controls="hand: right"></a-entity>
+
+    <!-- LIGHTS (UNCHANGED) -->
+    <a-light type="ambient" color="#ffffff" intensity="1"></a-light>
+    <a-light type="directional" position="0 5 5" intensity="1"></a-light>
+
+  </a-scene>
+
+  <script>
+    let SunModel = document.querySelector("#sun_model");
+    let RainAndSnowModel = document.querySelector("#rainandsnow_model");
+    let BaseModel = document.querySelector("#base_model");
+    let Arrow = document.querySelector("#arrow_model");
+    let Cloud1 = document.querySelector("#cloud1_model");
+    let Cloud2 = document.querySelector("#cloud2_model");
+    let Cloud3 = document.querySelector("#cloud3_model");
+    let Cloud4 = document.querySelector("#cloud4_model");
+    let Cloud5 = document.querySelector("#cloud5_model");
+    let Cloud6 = document.querySelector("#cloud6_model");
+    let popup = document.getElementById("popup");
+
+    let currentAnimation = null; // Track the current animation
+    let clipName = "";
+
+    let currentMessage = ""; // Store the last displayed message
+    let sounds = {
+      evaporation: new Howl({ src: ['sounds/Evaporation.mp3'], loop: false, onload: () => console.log('Evaporation sound loaded') }),
+      condensation: new Howl({ src: ['sounds/Condensation.mp3'], loop: false, onload: () => console.log('Condensation sound loaded') }),
+      precipitation: new Howl({ src: ['sounds/Precipitation.mp3'], loop: false, onload: () => console.log('Precipitation sound loaded') }),
+      collection: new Howl({ src: ['sounds/Collection.mp3'], loop: false, onload: () => console.log('Collection sound loaded') }),
+      rain: new Howl({ src: ['sounds/rain sound.mp3'], loop: false, onload: () => console.log('Rain sound loaded') })
+    };
+    function stopAllSounds() {
+      Object.values(sounds).forEach(sound => {
+        if (sound.playing()) {
+          sound.stop();
+        }
+      });
+    }
+
+    let playedSounds = new Set();
+
+    let mqttClient;
+    let topic = "Equanimous/AR/sensor";
+
+    function connectToBroker() {
+      const clientId = "client" + Math.random().toString(36).substring(7);
+      // const host = "wss://test.mosquitto.org:8081/mqtt";  // MQTT broker URL
+      const host = "wss://broker.hivemq.com:8884/mqtt";
+
+      const options = {
+        keepalive: 60,
+        clientId: clientId,
+        protocolId: "MQTT",
+        protocolVersion: 4,
+        clean: true,
+        reconnectPeriod: 1000,
+        connectTimeout: 30 * 1000,
+      };
+
+      mqttClient = mqtt.connect(host, options);
+
+      mqttClient.on("error", (err) => {
+        console.log("Error: ", err);
+        mqttClient.end();
+      });
+
+      mqttClient.on("reconnect", () => {
+        console.log("Reconnecting...");
+      });
+
+      mqttClient.on("connect", () => {
+        console.log("Client connected:" + clientId);
+        console.log(`Subscribing to Topic: ${topic}`);
+        mqttClient.subscribe(topic);
+      });
+
+      mqttClient.on("message", (topicname, message, packet) => {
+        console.log("Received Message: " + message.toString() + "\nOn topic: " + topicname);
+
+        // Process the MQTT message and trigger animations based on numpad value
+        try {
+          const obj = JSON.parse(message);
+          const numpadValue = obj.Numpad; // Get the Numpad value from the message (string format)
+          handleKeyPress(numpadValue); // Call function to handle the key press based on numpad value
+        } catch (error) {
+          console.log("Error parsing MQTT message: ", error);
+        }
+      });
+    }
+
+    function showPopup(message) {
+      if (currentMessage !== message) {  // Only update if the message changes
+        popup.textContent = message;
+        popup.style.display = "block";
+        currentMessage = message; // Store the new message
+      }
+    }
+    let lastKeyPressed = null; // Stores the last key pressed
+
+    function playSoundOnce(soundKey) {
+      stopAllSounds(); // 🔴 STOP EVERYTHING FIRST
+
+      if (sounds[soundKey]) {
+        try {
+          sounds[soundKey].play();
+          console.log(`Playing sound: ${soundKey}`);
+        } catch (error) {
+          console.warn("Error playing sound:", error);
+        }
+      } else {
+        console.warn("Sound not found:", soundKey);
+      }
+    }
+
+
+    function handleKeyPress(numpadValue) {
+
+      if (lastKeyPressed === numpadValue) {
+        console.log(`Key ${numpadValue} already triggered, ignoring...`);
+        return;  // Ignore repeated key presses
+      }
+
+      lastKeyPressed = numpadValue;  // Update last key pressed   
+
+      let message = "";
+      // let scene = document.querySelector("a-scene");
+      let model = document.querySelector("#rainandsnow_model");
+      let camera = document.getElementById("camera");
+
+
+      // Stop the rain sound if any valid key except "3" is pressed
+      if (numpadValue !== "3") {
+        sounds["rain"].stop();
+        playedSounds.delete("rain"); // Allow re-triggering when needed
+      }
+
+      switch (numpadValue) {
+        case "1":
+          playSoundOnce("evaporation");
+          // camera position is reset 
+          camera.removeAttribute("animation__position");
+          camera.removeAttribute("animation__rotation");
+
+          camera.setAttribute("position", "-0.1 -0.1 -1.6");
+          camera.setAttribute("rotation", "0 0 0");
+
+          // rain and snow visibility reset 
+          model.setAttribute("visible", false);
+          model.removeAttribute("animation-mixer");
+
+          // reset the cloud
+          Cloud1.setAttribute("animation", "property: position; to:0.5 1.5 -4;  dur: 10; easing: linear; loop: false");
+          Cloud2.setAttribute("animation", "property: position; to:1 1.6 -4;    dur: 10; easing: linear; loop: false");
+          Cloud3.setAttribute("animation", "property: position; to:-0.4 1.7 -4; dur: 10; easing: linear; loop: false");
+          Cloud4.setAttribute("animation", "property: position; to:-0.8 1.4 -4; dur: 10; easing: linear; loop: false");
+          Cloud5.setAttribute("animation", "property: position; to:0 1.5 -4;    dur: 10; easing: linear; loop: false");
+          Cloud6.setAttribute("animation", "property: position; to:-0.9 1.8 -4; dur: 10; easing: linear; loop: false");
+
+
+          Arrow.setAttribute("visible", true);
+          document.getElementById("arrow_model").setAttribute("animation", `
+                    property: position;
+                    from:-1.1 0.5 -4;
+                    to: -1.1 1.4 -4;
+                    dur: 3000;
+                    easing: easeInOutQuad;
+                    loop: true;
+                `);
+          message = "Evaporation: The process where water changes from liquid to vapor due to heat.";
+          break;
+
+        case "2":
+          // camera position is reset 
+          camera.removeAttribute("animation__position");
+          camera.removeAttribute("animation__rotation");
+
+          camera.setAttribute("position", "-0.1 -0.1 -1.6");
+          camera.setAttribute("rotation", "0 0 0");
+
+          // arrow visibility is reset 
+          Arrow.setAttribute("visible", false);
+          document.getElementById("arrow_model").removeAttribute("animation");
+
+          // rain and snow visibility reset 
+          model.setAttribute("visible", false);
+          model.removeAttribute("animation-mixer");
+
+          playSoundOnce("condensation");
+
+          Cloud1.setAttribute("animation", "property: position; to:0.3 1.4 -4;  dur: 3000; easing: linear; loop: false");
+          Cloud2.setAttribute("animation", "property: position; to:0.5 1.6 -4;  dur: 3000; easing: linear; loop: false");
+          Cloud3.setAttribute("animation", "property: position; to:0.8 1.5 -4;  dur: 3000; easing: linear; loop: false");
+          Cloud4.setAttribute("animation", "property: position; to:0.3 1.6 -5;  dur: 3000; easing: linear; loop: false");
+          Cloud5.setAttribute("animation", "property: position; to:0 1.4 -4;    dur: 3000; easing: linear; loop: false");
+          Cloud6.setAttribute("animation", "property: position; to:0.8 1.4 -5;  dur: 3000; easing: linear; loop: false");
+
+          message = "Condensation: The process where water vapor cools and changes back into liquid droplets.";
+          break;
+
+        case "3":
+          playSoundOnce("precipitation");
+          // Play rain sound in loop
+          if (!sounds["rain"].playing()) {
+            sounds["rain"].loop(true);
+            sounds["rain"].play();
+          }
+
+          // camera position is reset 
+          camera.removeAttribute("animation__position");
+          camera.removeAttribute("animation__rotation");
+
+          camera.setAttribute("position", "-0.1 -0.1 -1.6");
+          camera.setAttribute("rotation", "0 0 0");
+
+          Arrow.setAttribute("visible", false);
+          document.getElementById("arrow_model").removeAttribute("animation");
+
+          Cloud1.setAttribute("animation", "property: position; to:0.3 1.4 -4;  dur: 1; easing: linear; loop: false");
+          Cloud2.setAttribute("animation", "property: position; to:0.5 1.6 -4;  dur: 1; easing: linear; loop: false");
+          Cloud3.setAttribute("animation", "property: position; to:0.8 1.5 -4;  dur: 1; easing: linear; loop: false");
+          Cloud4.setAttribute("animation", "property: position; to:0.3 1.6 -5;  dur: 1; easing: linear; loop: false");
+          Cloud5.setAttribute("animation", "property: position; to:0 1.4 -4;    dur: 1; easing: linear; loop: false");
+          Cloud6.setAttribute("animation", "property: position; to:0.8 1.4 -5;  dur: 1; easing: linear; loop: false");
+
+          model.setAttribute("visible", true);
+          model.setAttribute("animation-mixer", "clip: idle; loop: true;");
+          message = "Precipitation: Water released from clouds in the form of rain, snow, sleet, or hail.";
+          break;
+
+        case "4":
+
+          playSoundOnce("collection");
+
+          camera.removeAttribute("animation__position");
+          camera.removeAttribute("animation__rotation");
+
+          camera.setAttribute("animation__position",
+            "property: position; to: -0.2 -0.2 -2.65; dur: 1000; easing: linear;"
+          );
+
+          camera.setAttribute("animation__rotation",
+            "property: rotation; to: -30 12 6; dur: 1000; easing: linear; loop: false;"
+          );
+
+          Arrow.setAttribute("visible", false);
+          document.getElementById("arrow_model").removeAttribute("animation");
+
+          Cloud1.setAttribute("animation", "property: position; to:0.3 1.4 -4;  dur: 1; easing: linear; loop: false");
+          Cloud2.setAttribute("animation", "property: position; to:0.5 1.6 -4;  dur: 1; easing: linear; loop: false");
+          Cloud3.setAttribute("animation", "property: position; to:0.8 1.5 -4;  dur: 1; easing: linear; loop: false");
+          Cloud4.setAttribute("animation", "property: position; to:0.3 1.6 -5;  dur: 1; easing: linear; loop: false");
+          Cloud5.setAttribute("animation", "property: position; to:0 1.4 -4;    dur: 1; easing: linear; loop: false");
+          Cloud6.setAttribute("animation", "property: position; to:0.8 1.4 -5;  dur: 1; easing: linear; loop: false");
+
+          model.setAttribute("visible", true);
+          model.setAttribute("animation-mixer", "clip: idle; loop: true;");
+
+          message = "Collection: The process where precipitation gathers in bodies of water like rivers, lakes, and oceans.";
+          break;
+        case "0":
+          // camera position is reset 
+          camera.removeAttribute("animation__position");
+          camera.removeAttribute("animation__rotation");
+
+          camera.setAttribute("position", "-0.1 -0.1 -1.6");
+          camera.setAttribute("rotation", "0 0 0");
+
+          // rain and snow visibility reset 
+          model.setAttribute("visible", false);
+          model.removeAttribute("animation-mixer");
+
+          // reset the cloud
+          Cloud1.setAttribute("animation", "property: position; to:0.5 1.5 -4;  dur: 10; easing: linear; loop: false");
+          Cloud2.setAttribute("animation", "property: position; to:1 1.6 -4;    dur: 10; easing: linear; loop: false");
+          Cloud3.setAttribute("animation", "property: position; to:-0.4 1.7 -4; dur: 10; easing: linear; loop: false");
+          Cloud4.setAttribute("animation", "property: position; to:-0.8 1.4 -4; dur: 10; easing: linear; loop: false");
+          Cloud5.setAttribute("animation", "property: position; to:0 1.5 -4;    dur: 10; easing: linear; loop: false");
+          Cloud6.setAttribute("animation", "property: position; to:-0.9 1.8 -4; dur: 10; easing: linear; loop: false");
+          break;
+
+        default:
+          message = "Invalid Input";
+          lastKeyPressed = null;  // Reset for valid inputs
+      }
+
+      showPopup(message);
+    }
+
+    connectToBroker();
+
+    // HTML DIV gesture-detector gesture-handler="minScale: 0.25; maxScale: 10"
+  </script>
+
+</body>
+
+</html>
